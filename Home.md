@@ -95,9 +95,16 @@ EXIT;
 
 ### 安装依赖
 
+首先你需要克隆项目并进入到项目目录（这里提供的是 conda 环境的启动方式，其他大差不差
+
 ```bash
+git clone https://github.com/AlcMaple/FastAPIBigArchitecture.git
+cd FastAPIBigArchitecture
+conda activate arch
 pip install -r requirements.txt
 ```
+
+> 注意：如果你没有 git 环境，你可以通过压缩包下载的方式
 
 ### 数据库配置
 
@@ -290,3 +297,7 @@ app.include_router(router_appointment)
 ---
 
 - 在 json 方案上，你省略了 db 的配置了，并且 api的编写也会极其简单，但是本质的逻辑不会变，只是代码量变少了
+- 当然如果你通过 git clone 的方式，默认是 mysql 方案，你需要手动切换到 json 方案
+- 首先确保你有 git 环境，如果没有 git 就更加谈不上说 clone 项目了
+- 如果你是 git 下来的方式你可以通过 git 进行分支的切换：git checkout main-json
+- 当然你没有 git 环境也没有问题，在 GitHub 上切换到 main-json 分支，然后下载压缩包即可
