@@ -230,7 +230,7 @@ app = FastAPI(
 ```
 你可以修改它的描述已经版本号为自己的版本，标题则需要通过 config/settings.py 来修改
 
-控制台的日志的使用方式可以参照[logger]()来了解如何使用
+控制台的日志的使用方式可以参照[logger](https://github.com/AlcMaple/FastAPIBigArchitecture/wiki/1.1-Logger)来了解如何使用
 
 ### utils
 
