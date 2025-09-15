@@ -64,7 +64,58 @@ get_async_session_with_transaction() 返回一个异步会话，并且在使用�
 
 如果中途出错：比如在第 2 步扣减库存时，发现库存不足，代码抛出异常。那么整个事务就会被 rollback（回滚），之前已经执行的第 1 步（创建订单）也会被自动撤销。数据库会回到接收这个请求之前的状态，就好像什么都没发生过一样，保证了数据的完整性和一致性。
 
+如果用图来表示整个调用链路的流程的话：
+
+```bash
+API → Service → Repository.create()
+├── session.add()         # 标记pending
+├── session.flush()       # 获取ID，不提交
+├── 创建关联对象          # 使用获取的ID
+├── 查询完整数据          # 在同一事务内查询
+└── 函数结束 → 自动commit() # 统一提交所有操作
+```
+
 ## 规范约束
 
 - db/models.py 里的所有表名用单数，与类名结构一致，类名首字母大写，表名全小写
 - 如果类名是由多个单词拼接而成的，比如：MedicalRecord，其表名多个单词拼接用下划线并且全部小写：medical_record
+
+## session.add()
+
+- 一般用于创建功能
+- 调用时机：创建新对象时调用
+
+```python
+@staticmethod
+async def create(
+    session: AsyncSession, bridge_data: Dict[Any, Any]
+) -> Dict[str, Any]:
+
+    bridge_instance_obj = BridgeInstance(**bridge_data)
+    session.add(bridge_instance_obj)
+```
+
+首先进行对象的实例化，是为了转换成能够提交到 mysql 的操作，接下来使用 session.add方法
+
+它的作用是将对象加入 session 的待操作队列，并且把对象标记为 "pending"，尚未写入数据库（函数运行完毕就是写入数据库的时候）
+
+## session.flush()
+
+- 作用：将 pending 操作发送到数据库，不提交事务，仍在事务边界内，数据库生成主键ID，对象可获取到 bridge_instance_obj.id
+- 当你有中间表的时候这里非常关键，获取这个 id，就能够插入中间表数据
+- 调用时机：需要获取ID建立关联
+
+## session.refresh()
+
+- 作用：从数据库重新加载对象的最新状态（构建响应数据上会有用，响应数据你需要的是更新后的数据）
+- 时机：对象被更新后，需要获取数据库的最新值.需要获取数据库触发器更新的字段（如updated_at）
+
+## 使用总结
+
+| 操作 | add() | flush() | refresh() |
+|:---:|---|---|---|
+| 简单创建 | ✅ | ❌ | ❌ |
+| 创建并关联 | ✅ | ✅ | ❌ |
+| 简单更新 | ❌ | ❌ | ❌ |
+| 更新并返回 | ❌ | ❌ | ✅ |
+| 删除 | ❌ | ❌ | ❌ |
