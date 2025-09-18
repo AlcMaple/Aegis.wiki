@@ -109,6 +109,27 @@ async def create(
 
 - 作用：从数据库重新加载对象的最新状态（构建响应数据上会有用，响应数据你需要的是更新后的数据）
 - 时机：对象被更新后，需要获取数据库的最新值.需要获取数据库触发器更新的字段（如updated_at）
+- 注意：如果你在更新的时候使用setattr()修改内存中的对象，要么 flush()和 refresh()一起写，要么就不要一起写
+- 错误示例：
+```python
+for key, value in data.items():
+    setattr(framing, key, value)  # 只修改了内存中的对象
+
+await session.refresh(framing)  # 从数据库重新加载，覆盖了内存修改！
+```
+此时相当于没有更新
+- 正确示例：
+```python
+for key, value in data.items():
+    setattr(framing, key, value)
+await session.flush()  # 先发送UPDATE到数据库
+await session.refresh(framing)  # 再重新加载（获取updated_at等字段）
+
+# 或者
+for key, value in data.items():
+    setattr(framing, key, value)
+# 不需要refresh，SQLAlchemy会在commit时自动执行UPDATE
+```
 
 ## 使用总结
 
@@ -117,5 +138,5 @@ async def create(
 | 简单创建 | ✅ | ❌ | ❌ |
 | 创建并关联 | ✅ | ✅ | ❌ |
 | 简单更新 | ❌ | ❌ | ❌ |
-| 更新并返回 | ❌ | ❌ | ✅ |
+| 更新并返回 | ❌ | ✅ | ✅ |
 | 删除 | ❌ | ❌ | ❌ |
