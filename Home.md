@@ -152,7 +152,7 @@ python main.py
 - 然后退出应用，尝试运行：pytest testcase/test_sync_api.py -v
 - 如果也能看到测试的正常运行，那么你的项目就算成功搭建了
 
-## 操作框架
+## 框架使用
 
 - 项目结构：
 ```bash
