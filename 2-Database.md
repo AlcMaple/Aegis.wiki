@@ -131,6 +131,15 @@ for key, value in data.items():
 # 不需要refresh，SQLAlchemy会在commit时自动执行UPDATE
 ```
 
+如果你只需要更新单个字段，也可以直接通过属性的方式
+component_form = await BranchRepository.get_component_form(
+    session,
+    data.bridge_hole_id,
+    data.component_type_id,
+    data.component_form_id,
+)
+比如：component_form.quantity = data.quantity
+
 ## 使用总结
 
 | 操作 | add() | flush() | refresh() |
