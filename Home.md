@@ -161,8 +161,8 @@ FastAPIBigArchitecture/
 │   ├── doctor
 │   │   ├── api
 │   │   │   ├── __init__.py
+│   │   │   ├── appointment.py
 │   │   │   └── doctor.py
-│   │   ├── dependencies
 │   │   ├── repository
 │   │   │   ├── appointment.py
 │   │   │   ├── doctor.py
@@ -197,18 +197,29 @@ FastAPIBigArchitecture/
 │   └── logger
 │       └── middleware.py
 ├── plugins
-├── static
 ├── testcase
+│   ├── test_integration
+│   │   ├── test_appointment_api.py
+│   │   └── test_doctor_api.py
+│   ├── test_unit
+│   │   ├── test_datetime.py
+│   │   └── test_file.py
 │   ├── conftest.py
-│   └── test_sync_api.py
+│   ├── factories.py
+│   └── manager.py
 ├── utils
-│   └── datetime_helper.py
+│   ├── create_test_tables.py
+│   ├── datetime.py
+│   ├── drop_test_tables.py
+│   └── file.py
 ├── wiki
-│   ├── db.md
-│   ├── logger.md
-│   └── test.md
+│   ├── Database.md
+│   ├── home.md
+│   ├── Logger.md
+│   └── Test.md
 ├── .env.example
 ├── .gitignore
+├── app_factory.py
 ├── app.py
 ├── CLAUDE.md
 ├── main.py
@@ -259,7 +270,8 @@ app = FastAPI(
 ### apis
 
 - apis 层主要分了五层架构，实际上使用更多的是四层
-- 在 api 里面定义你的接口，在 `api/__init__.py` 里导入你定义的接口文件，进行路由分组
+- 在 api 里面定义你的接口，在 `api/your_folder/__init__.py` 里导入你定义的接口文件，进行路由分组
+- `apis/__init__.py`定义你的总路由，划分你的子应用
 - api 层会调用 services 层
 - services 层定义了具体的业务逻辑，比如 doctor 层的 doctor.py 定义了 doctor 相关的业务逻辑，比如创建 doctor，获取 doctor 列表等，它会调用 repository 层
 - repository 层定义了数据访问层，比如 appointment.py 定义了 appointment 相关的数据库操作，比如创建 appointment，获取 appointment 列表等
@@ -273,12 +285,26 @@ app = FastAPI(
 - 这样你的路由才会真正的注册成功，并且能够通过 api 文档去访问查看你的接口
 
 ```python
-# 导入路由分组
-from apis import router_doctor, router_appointment
+from fastapi import APIRouter
+from .doctor.api import router_doctor, router_appointment
 
-# 注册路由分组
-app.include_router(router_doctor)
-app.include_router(router_appointment)
+# 创建 doctor 模块的完整路由（包含该模块下的所有路由分组）
+# 这个路由将作为 doctor 子应用使用，包含：
+# - router_doctor (医生信息路由分组，tag="医生信息模块")
+# - router_appointment (预约管理路由分组，tag="预约管理模块")
+router_doctor_module = APIRouter()
+router_doctor_module.include_router(router_doctor)
+router_doctor_module.include_router(router_appointment)
+
+# 如果有 hospital 模块，可以这样添加：
+# from .hospital.api import router_hospital_info, router_hospital_dept
+# router_hospital_module = APIRouter()
+# router_hospital_module.include_router(router_hospital_info)
+# router_hospital_module.include_router(router_hospital_dept)
+
+__all__ = [
+    "router_doctor_module",  # doctor 模块完整路由（包含医生+预约，用于子应用）
+]
 ```
 
 ### testcase
