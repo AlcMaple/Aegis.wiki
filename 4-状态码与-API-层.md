@@ -187,7 +187,7 @@ class UserService:
         user_dict["avatar_url"] = f"https://cdn.example.com/{user_dict['avatar']}"
 
         # 4. 返回 Pydantic 对象
-        return UserDetailResponse(**user_dict)
+        return UserDetailResponse(user_dict)
 
     @staticmethod
     async def create_user(db_session, user_request: UserCreateRequest) -> UserDetailResponse:
@@ -209,7 +209,7 @@ class UserService:
             user_dict["avatar_url"] = None
 
             # 3. 返回 Pydantic 对象
-            return UserDetailResponse(**user_dict)
+            return UserDetailResponse(user_dict)
 
         except IntegrityError as e:
             # 捕获数据库异常并转换为业务异常
