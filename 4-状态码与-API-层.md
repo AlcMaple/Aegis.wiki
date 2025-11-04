@@ -69,6 +69,26 @@ return Success(data=user, message="用户信息获取成功")
 ### Schemas 层（数据模型）
 
 - 使用 Pydantic 进行参数校验
+```python
+class UserCreateRequest(BaseModel):
+    """创建用户请求模型"""
+
+    account: str = Field(
+        ..., description="用户账号（10位数字）", min_length=10, max_length=10
+    )
+    password: str = Field(..., description="用户密码", min_length=6)
+    email: Optional[EmailStr] = Field(default=None, description="用户邮箱")
+    user_name: Optional[str] = Field(default=None, description="用户姓名")
+    enterprise_name: Optional[str] = Field(default=None, description="企业名称")
+
+    @field_validator("account")
+    @classmethod
+    def validate_account(cls, v: str) -> str:
+        """校验账号必须是10位数字"""
+        if not re.match(r"^\d{10}$", v):
+            raise ValueError("账号必须是10位数字")
+        return v
+```
 
 **Pydantic 校验失败时**：
 
