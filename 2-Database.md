@@ -140,7 +140,7 @@ component_form = await BranchRepository.get_component_form(
 )
 比如：component_form.quantity = data.quantity
 
-## 使用总结
+## 使用总结（仅供参考）
 
 | 操作 | add() | flush() | refresh() |
 |:---:|---|---|---|
