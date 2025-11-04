@@ -137,42 +137,59 @@ class UserRepository:
 - 调用 Repository 获取数据
 - 进行业务规则验证
 - **使用 `raise ApiException(ErrorCode.XXX)` 抛出异常**
-- 返回业务数据（不返回响应对象）
+- **返回 Pydantic 对象**
 
 ```python
 from exts.exceptions.error_code import ErrorCode
 from exts.exceptions.api_exception import ApiException
+from sqlalchemy.exc import IntegrityError
 
 class UserService:
     @staticmethod
-    async def get_user_detail(db_session, user_id: int) -> Dict:
+    async def get_user_detail(db_session, user_id: int) -> UserDetailResponse:
         """
         获取用户详情
+
+        Returns:
+            UserDetailResponse: Pydantic 响应对象
 
         Raises:
             ApiException: 用户不存在时抛出
         """
-        # 调用 Repository
-        user = await UserRepository.get_by_id(db_session, user_id)
+        # 1. 调用 Repository（返回字典或 None）
+        user_dict = await UserRepository.get_by_id(db_session, user_id)
 
-        # Service 层判断并抛出异常
-        if not user:
+        # 2. Service 层判断并抛出异常
+        if not user_dict:
             raise ApiException(ErrorCode.USER_NOT_FOUND, f"用户ID {user_id} 不存在")
 
-        return user
+        # 3. 业务逻辑
+        user_dict["avatar_url"] = f"https://cdn.example.com/{user_dict['avatar']}"
+
+        # 4. 返回 Pydantic 对象
+        return UserDetailResponse(**user_dict)
 
     @staticmethod
-    async def create_user(db_session, user_request) -> Dict:
+    async def create_user(db_session, user_request: UserCreateRequest) -> UserDetailResponse:
         """
         创建用户
+
+        Returns:
+            UserDetailResponse: 创建的用户信息（与 get_user_detail 返回相同结构）
 
         Raises:
             ApiException: 业务验证失败或数据库错误
         """
         try:
-            user_data = user_request.dict()
-            user = await UserRepository.create(db_session, user_data)
-            return user
+            # 1. 调用 Repository 创建
+            user_data = user_request.model_dump()
+            user_dict = await UserRepository.create(db_session, user_data)
+
+            # 2. 数据
+            user_dict["avatar_url"] = None
+
+            # 3. 返回 Pydantic 对象
+            return UserDetailResponse(**user_dict)
 
         except IntegrityError as e:
             # 捕获数据库异常并转换为业务异常
@@ -187,30 +204,30 @@ class UserService:
 **常见场景**：
 
 ```python
-# 认证检查
+# 1. 认证检查
 if not current_user:
     raise ApiException(ErrorCode.UNAUTHORIZED, "请先登录")
 
-# 权限检查
+# 2. 权限检查
 if current_user.role != "admin":
     raise ApiException(ErrorCode.FORBIDDEN, "仅管理员可操作")
 
-# 资源不存在
+# 3. 资源不存在
 if not user:
     raise ApiException(ErrorCode.NOT_FOUND, "用户不存在")
 
-# 参数验证
+# 4. 参数验证
 if quantity <= 0:
     raise ApiException(ErrorCode.PARAMETER_ERROR, "数量必须大于0")
 
-# 业务规则验证
+# 5. 业务规则验证
 if product["stock"] < quantity:
     raise ApiException(
         ErrorCode.INSUFFICIENT_STOCK,
         f"库存不足，当前库存: {product['stock']}"
     )
 
-# 携带额外数据
+# 6. 携带额外数据
 raise ApiException(
     ErrorCode.VALIDATION_ERROR,
     "数据验证失败",
@@ -226,7 +243,7 @@ raise ApiException(
 
 - 接收请求参数
 - 调用 Service 层
-- **返回 `Success` 响应**
+- **返回 `Success(data=pydantic_obj.model_dump())` 响应**
 - **不捕获异常**（全局处理器会自动处理）
 
 ```python
@@ -236,28 +253,47 @@ from db.database import depends_get_db_session, depends_get_db_session_with_tran
 
 router = APIRouter(prefix="/users", tags=["用户管理"])
 
-@router.get("/{user_id}", summary="获取用户详情")
+@router.get(
+    "/{user_id}",
+    summary="获取用户详情"
+)
 async def get_user_detail(
     user_id: int = Path(..., description="用户ID"),
     db_session: AsyncSession = Depends(depends_get_db_session),
 ):
     """
-    API 层只需要:
-      - 调用 Service
-      - 返回 Success
-      - 不捕获异常
-    """
-    user = await UserService.get_user_detail(db_session, user_id)
-    return Success(data=user)
+    获取用户详细信息
 
-@router.post("", summary="创建用户")
+    API 层职责:
+    1. 调用 Service（返回 Pydantic 对象）
+    2. 将 Pydantic 对象序列化为字典
+    3. 包装成 Success 响应
+    4. 不捕获异常（全局处理器会自动处理）
+    """
+    # Service 返回 UserDetailResponse 对象
+    user = await UserService.get_user_detail(db_session, user_id)
+
+    # 将 Pydantic 对象转换为字典，包装成 Success 响应
+    return Success(data=user.model_dump())
+
+@router.post(
+    "",
+    summary="创建用户"
+)
 async def create_user(
     user_request: UserCreateRequest,
     db_session: AsyncSession = Depends(depends_get_db_session_with_transaction),
 ):
-    """创建用户（自定义成功消息）"""
+    """
+    创建用户
+
+    - 创建成功后返回完整的用户信息
+    - 返回结构与 GET /users/{user_id} 一致
+    """
+    # Service 返回 UserDetailResponse 对象（与获取详情返回相同结构）
     user = await UserService.create_user(db_session, user_request)
-    return Success(data=user, message="用户创建成功")
+
+    return Success(data=user.model_dump(), message="用户创建成功")
 ```
 
 ---
