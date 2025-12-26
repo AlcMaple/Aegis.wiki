@@ -2,7 +2,7 @@
 
 fastapi 依赖注入中，通常有两种数据库操作的方式：手动 commit 或者 依赖中自动处理事务
 
-本框架采用的是自动处理事务的方式，它能够减少代码冗余，不容易出错，维护简单，也是 fastapi官方较为推荐的方式
+本框架采用的是自动处理事务的方式，它能够减少代码冗余，不容易出错，维护简单，也是 fastapi 官方较为推荐的方式
 
 主要位于 db/database.py 文件中
 
@@ -48,13 +48,13 @@ get_async_session_with_transaction() 返回一个异步会话，并且在使用�
 
 你点击“下单”按钮，后端服务器收到了一个创建订单的请求。这个请求需要做好几件事：
 
-操作1：在 orders 表里创建一条新的订单记录。
+操作 1：在 orders 表里创建一条新的订单记录。
 
-操作2：从 products 表里减少对应商品的库存。
+操作 2：从 products 表里减少对应商品的库存。
 
-操作3：在 payments 表里记录一笔待支付的款项。
+操作 3：在 payments 表里记录一笔待支付的款项。
 
-操作4：可能还会在 user_activity_log 表里记录用户的下单行为。
+操作 4：可能还会在 user_activity_log 表里记录用户的下单行为。
 
 这 4 个数据库操作是一个整体。不会发生“订单创建了，但库存没减少”或者“库存减少了，但订单创建失败”的情况。
 
@@ -79,73 +79,3 @@ API → Service → Repository.create()
 
 - db/models.py 里的所有表名用单数，与类名结构一致，类名首字母大写，表名全小写
 - 如果类名是由多个单词拼接而成的，比如：MedicalRecord，其表名多个单词拼接用下划线并且全部小写：medical_record
-
-## session.add()
-
-- 一般用于创建功能
-- 调用时机：创建新对象时调用
-
-```python
-@staticmethod
-async def create(
-    session: AsyncSession, bridge_data: Dict[Any, Any]
-) -> Dict[str, Any]:
-
-    bridge_instance_obj = BridgeInstance(**bridge_data)
-    session.add(bridge_instance_obj)
-```
-
-首先进行对象的实例化，是为了转换成能够提交到 mysql 的操作，接下来使用 session.add方法
-
-它的作用是将对象加入 session 的待操作队列，并且把对象标记为 "pending"，尚未写入数据库（函数运行完毕就是写入数据库的时候）
-
-## session.flush()
-
-- 作用：将 pending 操作发送到数据库，不提交事务，仍在事务边界内，数据库生成主键ID，对象可获取到 bridge_instance_obj.id
-- 当你有中间表的时候这里非常关键，获取这个 id，就能够插入中间表数据
-- 调用时机：需要获取ID建立关联
-
-## session.refresh()
-
-- 作用：从数据库重新加载对象的最新状态（构建响应数据上会有用，响应数据你需要的是更新后的数据）
-- 时机：对象被更新后，需要获取数据库的最新值.需要获取数据库触发器更新的字段（如updated_at）
-- 注意：如果你在更新的时候使用setattr()修改内存中的对象，要么 flush()和 refresh()一起写，要么就不要一起写
-- 错误示例：
-```python
-for key, value in data.items():
-    setattr(framing, key, value)  # 只修改了内存中的对象
-
-await session.refresh(framing)  # 从数据库重新加载，覆盖了内存修改！
-```
-此时相当于没有更新
-- 正确示例：
-```python
-for key, value in data.items():
-    setattr(framing, key, value)
-await session.flush()  # 先发送UPDATE到数据库
-await session.refresh(framing)  # 再重新加载（获取updated_at等字段）
-
-# 或者
-for key, value in data.items():
-    setattr(framing, key, value)
-# 不需要refresh，SQLAlchemy会在commit时自动执行UPDATE
-```
-
-如果你只需要更新单个字段，也可以直接通过属性的方式
-component_form = await BranchRepository.get_component_form(
-    session,
-    data.bridge_hole_id,
-    data.component_type_id,
-    data.component_form_id,
-)
-比如：component_form.quantity = data.quantity
-
-## 使用总结（仅供参考）
-
-| 操作 | add() | flush() | refresh() |
-|:---:|---|---|---|
-| 简单创建 | ✅ | ❌ | ❌ |
-| 创建并关联 | ✅ | ✅ | ❌ |
-| 简单更新 | ❌ | ❌ | ❌ |
-| 更新并返回 | ❌ | ✅ | ✅ |
-| 删除 | ❌ | ❌ | ❌ |
